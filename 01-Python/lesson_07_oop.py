@@ -1,6 +1,7 @@
 # NVIDIA AI Engineering
 # Lesson 7: Python Object-Oriented Programming (OOP)
 
+import math
 from abc import ABC, abstractmethod
 
 
@@ -197,6 +198,16 @@ class ComputeCreditsAccount:
     """Manages cloud GPU credits safely using encapsulation."""
 
     def __init__(self, owner_name, starting_credits):
+        # Validate starting_credits so an account never starts in a negative or invalid state
+        if (
+            isinstance(starting_credits, bool)
+            or not isinstance(starting_credits, (int, float))
+            or not math.isfinite(starting_credits)
+        ):
+            raise ValueError("Starting credits must be a finite number.")
+        if starting_credits < 0:
+            raise ValueError("Starting credits cannot be negative.")
+
         self.owner_name = owner_name         # Public attribute
         self._tier = "Student"               # Protected attribute (convention)
         self.__credits = starting_credits    # Private attribute (name-mangled)
@@ -350,12 +361,26 @@ print()
 print("--- PART B: GPU Inventory Management System ---")
 
 
+def validate_finite_number(value, field_name):
+    """Validate that value is an int/float (not bool) and is finite (no NaN or inf)."""
+    # Note: In Python, bool is a subclass of int, so we explicitly reject booleans.
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(f"{field_name} must be a numeric value (int or float).")
+    # math.isfinite() returns False for NaN, +inf, and -inf.
+    if not math.isfinite(value):
+        raise ValueError(f"{field_name} must be a finite number (not NaN or infinity).")
+
+
 class GPU:
     """Base class representing a graphics processing unit in inventory."""
 
     def __init__(self, model, vram_gb, manufacturer, price):
+        # Validate that VRAM and price are real, finite numbers within valid ranges
+        validate_finite_number(vram_gb, "VRAM")
         if vram_gb <= 0:
             raise ValueError("VRAM must be greater than 0 GB.")
+
+        validate_finite_number(price, "Price")
         if price < 0:
             raise ValueError("Price cannot be negative.")
 
@@ -372,8 +397,11 @@ class GPU:
         )
 
     def has_sufficient_vram(self, required_vram_gb):
-        """Return True if this GPU meets or exceeds the VRAM requirement."""
-        return self.vram_gb >= required_vram_gb
+        """Return True if this GPU meets or exceeds a valid positive VRAM requirement."""
+        validate_finite_number(required_vram_gb, "Required VRAM")
+        if required_vram_gb <= 0:
+            raise ValueError("Required VRAM must be greater than 0 GB.")
+        return bool(self.vram_gb >= required_vram_gb)
 
 
 class GamingGPU(GPU):
@@ -393,10 +421,14 @@ class GamingGPU(GPU):
 
 
 def get_positive_vram_requirement():
-    """Prompt until the user enters a valid positive VRAM requirement in GB."""
+    """Prompt until the user enters a valid positive, finite VRAM requirement in GB."""
     while True:
         try:
             required_vram = float(input("Enter required VRAM in GB (e.g., 8): "))
+            # float("nan") and float("inf") parse without ValueError, so check isfinite()
+            if not math.isfinite(required_vram):
+                print("Invalid input. Please enter a finite number (NaN and infinity are not allowed).")
+                continue
             if required_vram > 0:
                 return required_vram
             print("VRAM requirement must be greater than 0. Please try again.")
